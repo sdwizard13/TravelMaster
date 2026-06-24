@@ -1,0 +1,100 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  background-size: cover;
+  background-position: center;
+  min-height: 100vh;
+  background: #000000;
+  color: #ffffff;
+}
+
+#helper-text {
+  color: #f5f5f5;
+}
+
+.container-md {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.form-control {
+  margin-bottom: 10px;
+}
+
+.btn {
+  margin-bottom: 10px;
+}
+
+.navbar-brand {
+  font-weight: bold;
+  color: ##1f4e79;
+}
+
+.navbar .nav-link {
+  color: #ffffff;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link:focus {
+  color: #dddddd;
+}
+
+.navbar .dropdown-item {
+  color: #000000;
+}
+
+.navbar .dropdown-item:hover,
+.navbar .dropdown-item:focus {
+  color: #000000;
+}
+
+#navbar {
+  color: #ffffff;
+}
+
+.card-text {
+  color: #000000;
+}
+
+body.background {
+  color: #000000;
+} 
+
+#flight-info {
+  color: #ffffff;
+}
+
+#weather-info {
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+#weather-info .weather-text {
+  flex: 0 0 auto;
+}
+
+#weather-info img {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.table > :not(caption) > * > * {
+  color: #ffffff;
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) > * {
+  --bs-table-accent-bg: #1f4e79;
+  background-color: #1f4e79;
+}
