@@ -73,14 +73,21 @@ body.background {
   gap: 20px;
 }
 
+#flight-map {
+  height: 400px;
+  width: 100%;
+  border-radius: 8px;
+}
+
 #weather-info .weather-text {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 #weather-info img {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  flex: 0 0 auto;
+  width: 150px;
+  max-width: 30%;
   margin-left: auto;
 }
 

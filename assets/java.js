@@ -15,6 +15,12 @@ const CURRENT_URL = 'https://api.openweathermap.org/data/2.5/weather';
 let airportsList = [];
 let airlinesList = [];
 
+// Holds the most recent Flight Status results so the "Track" buttons
+// (rendered as plain HTML) can look up a flight's coordinates by index
+// without round-tripping data through DOM attributes.
+let lastFlightResults = [];
+let flightMap = null;
+
 // ---------- DOM references (shared by both pages) ----------
 const cityFrom = document.querySelector('#city-from');
 const cityTo = document.querySelector('#city-to');
@@ -190,7 +196,20 @@ function displayFlightResults(data, label) {
   setMessage(`${label} loaded.`, 'success');
   const isStatusPage = label === 'Flight Status';
   const lastColumnHeader = isStatusPage ? 'Status' : 'Operating Days';
-  const rows = results.map(item => `
+
+  if (!isStatusPage) {
+    // Airline Routes: sort by departure time, earliest to latest.
+    // dep_time is "HH:MM" (zero-padded 24h), so a plain string sort works;
+    // routes with no dep_time sort to the end instead of the top.
+    results.sort((a, b) => {
+      if (!a.dep_time) return 1;
+      if (!b.dep_time) return -1;
+      return a.dep_time.localeCompare(b.dep_time);
+    });
+  }
+
+  lastFlightResults = results;
+  const rows = results.map((item, index) => `
     <tr>
       <td>${item.airline_iata || '—'}</td>
       <td>${item.dep_iata || '—'}</td>
@@ -199,6 +218,7 @@ function displayFlightResults(data, label) {
       <td>${item.aircraft_icao || '—'}</td>
       <td>${isStatusPage ? (item.status || '—') : (formatOperatingDays(item.days) || '—')}</td>
       ${isStatusPage ? '' : `<td>${item.dep_time || '—'}</td>`}
+      ${isStatusPage ? `<td><button type="button" class="btn btn-sm btn-outline-light btn-track-flight" data-index="${index}">Track</button></td>` : ''}
     </tr>`).join('');
 
   flightInfoEl.innerHTML = `
@@ -213,15 +233,83 @@ function displayFlightResults(data, label) {
           <th>Aircraft</th>
           <th>${lastColumnHeader}</th>
           ${isStatusPage ? '' : '<th>Departure Time</th>'}
+          ${isStatusPage ? '<th>Map</th>' : ''}
         </tr>
       </thead>
       <tbody>${rows}</tbody>
     </table>`;
+
+  closeFlightMap();
+}
+
+// ---------- Live flight map (Flight Status page only) ----------
+function closeFlightMap() {
+  const mapSectionEl = document.querySelector('#flight-map-section');
+  if (mapSectionEl) mapSectionEl.style.display = 'none';
+
+  if (flightMap) {
+    flightMap.remove();
+    flightMap = null;
+  }
+}
+
+function showFlightOnMap(item) {
+  const mapSectionEl = document.querySelector('#flight-map-section');
+  if (!mapSectionEl || typeof L === 'undefined') return;
+
+  if (item.lat == null || item.lng == null) {
+    mapSectionEl.style.display = 'block';
+    mapSectionEl.querySelector('#flight-map').innerHTML = '<p>Live position is not available for this flight right now.</p>';
+    return;
+  }
+
+  mapSectionEl.style.display = 'block';
+  mapSectionEl.querySelector('#flight-map').innerHTML = '';
+
+  if (flightMap) {
+    flightMap.remove();
+    flightMap = null;
+  }
+
+  flightMap = L.map('flight-map').setView([item.lat, item.lng], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+  }).addTo(flightMap);
+
+  const flightLabel = item.flight_iata || item.flight_icao || item.flight_number || 'Flight';
+  L.marker([item.lat, item.lng])
+    .addTo(flightMap)
+    .bindPopup(`
+      <strong>${flightLabel}</strong><br>
+      ${item.dep_iata || '—'} &rarr; ${item.arr_iata || '—'}<br>
+      Altitude: ${item.alt != null ? `${item.alt} m` : '—'}<br>
+      Speed: ${item.speed != null ? `${item.speed} km/h` : '—'}
+    `)
+    .openPopup();
+
+  const depAirport = findAirportByCode(item.dep_iata);
+  const arrAirport = findAirportByCode(item.arr_iata);
+  const routePoints = [];
+  if (depAirport && depAirport.lat && depAirport.lng) {
+    L.marker([depAirport.lat, depAirport.lng]).addTo(flightMap).bindPopup(`Departure: ${item.dep_iata}`);
+    routePoints.push([depAirport.lat, depAirport.lng]);
+  }
+  routePoints.push([item.lat, item.lng]);
+  if (arrAirport && arrAirport.lat && arrAirport.lng) {
+    L.marker([arrAirport.lat, arrAirport.lng]).addTo(flightMap).bindPopup(`Arrival: ${item.arr_iata}`);
+    routePoints.push([arrAirport.lat, arrAirport.lng]);
+  }
+  if (routePoints.length > 1) {
+    L.polyline(routePoints, { color: '#0d6efd', dashArray: '6 6' }).addTo(flightMap);
+    flightMap.fitBounds(routePoints, { padding: [30, 30] });
+  }
+
+  mapSectionEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function getWeatherImage(condition) {
     const map = {
-    Clear: 'sunny.jpg',
+    Clear: 'sunny.jpeg',
     Clouds: 'cloudy.jpg',
     Rain: 'rainy.jpg',
     Drizzle: 'rainy.jpg',
@@ -408,4 +496,22 @@ if (routesForm) {
     event.preventDefault();
     fetchAirlineRoutesSearch();
   });
+}
+
+// Delegated click handler for the "Track" buttons rendered inside the
+// flight results table (the table is re-rendered on every search, so a
+// per-button listener would need to be re-attached each time).
+const flightInfoEl = document.querySelector('#flight-info');
+if (flightInfoEl) {
+  flightInfoEl.addEventListener('click', function (event) {
+    const button = event.target.closest('.btn-track-flight');
+    if (!button) return;
+    const item = lastFlightResults[Number(button.dataset.index)];
+    if (item) showFlightOnMap(item);
+  });
+}
+
+const closeFlightMapBtn = document.querySelector('#btn-close-flight-map');
+if (closeFlightMapBtn) {
+  closeFlightMapBtn.addEventListener('click', closeFlightMap);
 }
